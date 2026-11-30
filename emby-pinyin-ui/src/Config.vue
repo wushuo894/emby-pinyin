@@ -1,95 +1,88 @@
 <template>
-  <el-dialog v-model="dialogVisible" title="设置" center v-if="dialogVisible" v-loading="loading"
-             style="max-width: 800px">
-    <el-form label-width="auto">
-      <el-form-item label="Host">
-        <el-input v-model:model-value="config.host" placeholder="http://192.168.1.x:8096"/>
-      </el-form-item>
-      <el-form-item label="Key">
-        <el-input v-model:model-value="config.key" placeholder="123456789"/>
-      </el-form-item>
-      <el-form-item label="定时任务">
-        <el-switch v-model:model-value="config.cron"/>
-        <el-input v-model:model-value="config.cronStr" placeholder="0 1 * * *" :disabled="!config.cron"/>
-      </el-form-item>
-      <el-form-item label="PinyinMode">
-        <el-select v-model="config.pinyinMode">
-          <el-option value="PINYIN" label="全拼"/>
-          <el-option value="FIRST_LETTER" label="首字母"/>
-          <el-option value="PREFIX" label="前置字母"/>
-          <el-option value="DEFAULT" label="默认"/>
-        </el-select>
-      </el-form-item>
-      <el-form-item label="禁止公网访问">
-        <el-switch v-model:model-value="config.isInnerIP"/>
-      </el-form-item>
-      <el-form-item label="Debug">
-        <el-switch v-model:model-value="config.debug"/>
-      </el-form-item>
-      <el-form-item label="版本">
-        {{ version }}
-      </el-form-item>
-    </el-form>
-    <div style="width: 100%;justify-content: end;display: flex;">
-      <el-button bg text @click="ok" :loading="okLoading" icon="Check">确定</el-button>
-    </div>
-  </el-dialog>
+  <v-dialog v-model="visible" max-width="680" scrollable>
+    <v-card rounded="xl">
+      <v-card-title class="d-flex align-center justify-space-between px-6 pt-6">
+        <span class="text-h6">服务设置</span>
+        <v-btn icon="mdi-close" variant="text" @click="visible = false"/>
+      </v-card-title>
+      <v-card-text class="px-6 pt-4">
+        <v-alert v-if="saveError" type="error" variant="tonal" class="mb-4">{{ saveError }}</v-alert>
+        <v-form @submit.prevent="save">
+          <v-text-field v-model="config.host" label="Emby Host" placeholder="http://192.168.1.10:8096"
+                        prepend-inner-icon="mdi-server-outline" hint="可以填写带或不带 http:// 的地址" persistent-hint/>
+          <v-text-field v-model="config.key" class="mt-3" label="API Key" type="password"
+                        prepend-inner-icon="mdi-key-outline"/>
+          <v-divider class="my-5"/>
+          <div class="text-subtitle-2 mb-2">排序策略</div>
+          <v-select v-model="config.pinyinMode" :items="pinyinModes" item-title="title" item-value="value"
+                    label="Pinyin Mode" prepend-inner-icon="mdi-sort-alphabetical-ascending"/>
+          <div class="text-subtitle-2 mt-3 mb-1">定时任务</div>
+          <div class="d-flex align-center ga-3">
+            <v-switch v-model="config.cron" color="primary" hide-details inset/>
+            <v-text-field v-model="config.cronStr" :disabled="!config.cron" label="Cron 表达式"
+                          placeholder="0 1 * * *" hide-details/>
+          </div>
+          <v-switch v-model="config.isInnerIP" class="mt-3" color="primary" label="仅允许内网访问" hide-details/>
+          <v-switch v-model="config.debug" color="primary" label="Debug 日志" hide-details/>
+          <div class="d-flex align-center justify-space-between mt-6 text-body-2 text-medium-emphasis">
+            <span>当前版本</span><span class="font-mono">{{ version }}</span>
+          </div>
+        </v-form>
+      </v-card-text>
+      <v-card-actions class="px-6 pb-6">
+        <v-spacer/>
+        <v-btn variant="text" @click="visible = false">取消</v-btn>
+        <v-btn color="primary" :loading="saving" prepend-icon="mdi-content-save-outline" @click="save">保存设置</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script setup>
+import {ref} from 'vue'
+import api from './api.js'
 
-import {ref} from "vue";
-import api from "./api.js";
-import {ElMessage} from "element-plus";
+const emit = defineEmits(['saved', 'ready'])
+const visible = ref(false)
+const saving = ref(false)
+const saveError = ref('')
+const version = ref('—')
+const pinyinModes = [
+  {title: '全拼（chu men de shi jie）', value: 'PINYIN'},
+  {title: '首字母（c m d s j）', value: 'FIRST_LETTER'},
+  {title: '前置字母（c_楚门的世界）', value: 'PREFIX'},
+  {title: '默认（保持原名）', value: 'DEFAULT'},
+]
+const config = ref({host: '', key: '', debug: false, cron: false, cronStr: '0 1 * * *', pinyinMode: 'PINYIN', isInnerIP: false, cronIds: []})
 
-const dialogVisible = ref(false)
-const loading = ref(false)
-const config = ref({
-  'host': '',
-  'key': '',
-  'debug': false,
-  'cron': false,
-  'cronStr': '',
-  'pinyinMode': 'PINYIN',
-  'isInnerIP': false
-})
-const version = ref("None")
-
-let show = () => {
-  dialogVisible.value = true
-  loading.value = true
-  api.get('api/config')
-      .then(res => {
-        config.value = res.data
-      })
-      .finally(() => {
-        loading.value = false
-      })
-  api.get('api/version')
-      .then(res => {
-        version.value = res.data
-      })
+// 打开设置时同时读取配置和版本，保持弹窗内容与服务端一致。
+const show = async () => {
+  visible.value = true
+  saveError.value = ''
+  try {
+    const [configResult, versionResult] = await Promise.all([api.get('/api/config'), api.get('/api/version')])
+    config.value = {...config.value, ...(configResult.data || {})}
+    version.value = versionResult.data || '—'
+    emit('ready')
+  } catch {
+    // 主页面会展示连接错误，弹窗保留默认值以便用户修正配置。
+  }
 }
 
-let okLoading = ref(false)
-
-let ok = () => {
-  okLoading.value = true
-  api.post('api/config', config.value)
-      .then(res => {
-        ElMessage.success(res.message)
-        dialogVisible.value = false
-        emit('call-back')
-      })
-      .finally(() => {
-        okLoading.value = false
-      })
+// 保存配置后通知主页面重新获取媒体库。
+const save = async () => {
+  saving.value = true
+  saveError.value = ''
+  try {
+    await api.post('/api/config', config.value)
+    visible.value = false
+    emit('saved')
+  } catch (error) {
+    saveError.value = error.message
+  } finally {
+    saving.value = false
+  }
 }
 
-defineExpose({
-  show
-})
-
-const emit = defineEmits(['call-back'])
-
+defineExpose({show})
 </script>

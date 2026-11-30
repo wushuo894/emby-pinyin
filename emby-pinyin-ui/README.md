@@ -1,7 +1,5 @@
-# Vue 3 + Vite
+# Emby Pinyin UI
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs,
-check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+这是基于 Vue 3、Vite 和 Vuetify 3 的前端管理页面。开发时执行 `pnpm install && pnpm dev`，生产构建执行 `pnpm build`。
 
-Learn more about IDE Support for Vue in
-the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+Vite 开发服务器会把 `/api` 请求代理到本地 Go 服务的 `9198` 端口。

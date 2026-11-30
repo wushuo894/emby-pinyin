@@ -1,42 +1,19 @@
-import {ElMessage} from "element-plus";
-
-let post = async (url, body) => {
-    return await fetch_(url, 'POST', body);
-}
-
-let get = async (url) => {
-    return await fetch_(url, 'GET', '');
-}
-
-let del = async (url, body) => {
-    return await fetch_(url, 'DELETE', body);
-}
-
-let put = async (url, body) => {
-    return await fetch_(url, 'PUT', body);
-}
-
-let fetch_ = async (url, method, body) => {
-    let headers = {}
-    if (body) {
-        headers['Content-Type'] = 'application/json'
-    }
-    return await fetch(url, {
-        'method': method,
-        'body': body ? JSON.stringify(body) : null,
-        'headers': headers
+// 统一封装前端与 Go API 的 JSON 通信，并把后端错误转换成可显示的异常。
+const request = async (url, method = 'GET', body) => {
+    const response = await fetch(url, {
+        method,
+        headers: body === undefined ? {} : {'Content-Type': 'application/json'},
+        body: body === undefined ? undefined : JSON.stringify(body),
     })
-        .then(res => res.json())
-        .then(res => {
-            if (res.code >= 200 && res.code < 300) {
-                return res
-            }
-
-            ElMessage.error(res.message)
-            return new Promise((resolve, reject) => {
-                reject(new Error(res.message));
-            });
-        })
+    const result = await response.json().catch(() => ({message: '服务器返回了无效响应'}))
+    if (!response.ok || typeof result.code !== 'number' || result.code < 200 || result.code >= 300) {
+        throw new Error(result.message || `请求失败（${response.status}）`)
+    }
+    return result
 }
 
-export default {post, get, del, put}
+const get = (url) => request(url)
+const post = (url, body) => request(url, 'POST', body)
+const del = (url) => request(url, 'DELETE')
+
+export default {get, post, del}

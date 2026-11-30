@@ -1,1 +1,0 @@
-- 更新内容详见 <https://github.com/wushuo894/emby-pinyin/pull/5>

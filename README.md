@@ -1,62 +1,56 @@
-# emby-pinyin
+# Emby Pinyin
 
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/wushuo894/emby-pinyin/maven.yml?branch=master)](https://github.com/wushuo894/emby-pinyin/actions/workflows/maven.yml)
-[![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/wushuo894/emby-pinyin?color=blue&label=download&sort=semver)](https://github.com/wushuo894/EmbyPinyin/releases/latest)
-[![GitHub all releases](https://img.shields.io/github/downloads/wushuo894/emby-pinyin/total?color=blue&label=github%20downloads)](https://github.com/wushuo894/emby-pinyin/releases)
-[![Docker Pulls](https://img.shields.io/docker/pulls/wushuo894/emby-pinyin)](https://hub.docker.com/r/wushuo894/emby-pinyin)
+Emby Pinyin 为 Emby 媒体库生成中文拼音排序字段，并支持锁定规则、定时任务和 webhook 自动处理。
 
-## 功能介绍
+项目已经重构为 Vue 3 + Vuetify 前端和 Go 后端。Go 服务同时提供 API 与前端静态文件，默认监听 `9198` 端口。
 
-### 🔤 改名模式
+## 支持的排序模式
 
-为 Emby 提供多种拼音首字母排序方式：
 | 模式 | 示例 |
-|------|------|
-| 全拼 | chu men de shi jie |
-| 首字母 | c m d s j |
-| 前置字母 | c_楚门的世界 |
-| 默认 | 楚门的世界 |
+| --- | --- |
+| 全拼 | `chu men de shi jie` |
+| 首字母 | `c m d s j` |
+| 前置字母 | `c_楚门的世界` |
+| 默认 | 保持原名 |
 
-### 🔒 锁定规则
+排序标题以 `#lock` 结尾的项目会跳过自动修改，大小写和尾部空格均兼容。
 
-在排序标题末尾添加：“ #lock”  
-该项目将跳过自动修改
+## 本地开发
 
-| 模式            | 示例 |
-|---------------|----|
-| 楚门的世界#lock    | ✅  |
-| 楚门的世界 #lock   | ✅  |
-| 楚门的世界   #lock | ✅  |
-| 楚门的世界 #LOCK   | ✅  |  
+```bash
+# 启动前端开发服务器，/api 会代理到 9198
+cd emby-pinyin-ui
+pnpm install
+pnpm dev
 
-使用实例1：在合集中新建片单合集并置顶
+# 启动 Go 服务
+go run ./cmd/emby-pinyin
+```
 
-## Docker部署
+生产构建可以执行 `./package.sh`。构建后的 Go 服务默认从 `emby-pinyin-ui/dist` 读取页面，也可以通过 `WEB_ROOT` 指定静态资源目录。
 
-    docker run -d \
-    --name emby-pinyin \
-    -v /volume1/docker/emby-pinyin/config:/config \
-    -p 9198:9198 \
-    -e PORT="9198" \
-    -e CONFIG="/config" \
-    -e TZ=Asia/Shanghai \
-    --restart always \
-    ghcr.io/wushuo894/emby-pinyin
+## Docker
 
-| 参数   | 作用  | 默认值           |
-|------|-----|---------------|
-| PORT | 端口号 | 9198          |
-| TZ   | 时区  | Asia/Shanghai |
+```bash
+docker build -f docker/Dockerfile -t emby-pinyin .
+docker run -d \
+  --name emby-pinyin \
+  -v /volume1/docker/emby-pinyin/config:/config \
+  -p 9198:9198 \
+  -e PORT=9198 \
+  -e CONFIG=/config \
+  -e TZ=Asia/Shanghai \
+  --restart always \
+  emby-pinyin
+```
 
-## 设置 Webhooks
+## 环境变量
 
-| 参数     | 设置                        |
-|--------|---------------------------|
-| URL    | http://ip:端口/api/web_hook |
-| 请求类型   | application/json          |
-| Events | 媒体库/新媒体已添加                |
+| 变量 | 作用 | 默认值 |
+| --- | --- | --- |
+| `PORT` | HTTP 服务端口 | `9198` |
+| `CONFIG` | 配置目录 | `config` |
+| `WEB_ROOT` | 前端静态文件目录 | `emby-pinyin-ui/dist` |
+| `TZ` | 容器时区 | `Asia/Shanghai` |
 
-## 图片预览
-
-![screenshot.png](https://raw.githubusercontent.com/wushuo894/emby-pinyin/master/images/screenshot.png#gh-light-mode-only)
-![screenshot-dark.png](https://raw.githubusercontent.com/wushuo894/emby-pinyin/master/images/screenshot-dark.png#gh-dark-mode-only)
+在页面设置中填写 Emby Host 和 API Key 后，选择媒体库即可开始排序。Webhook 地址为 `http://服务器地址:9198/api/web_hook`，请求体使用 Emby 默认 JSON 格式。

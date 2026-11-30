@@ -1,18 +1,29 @@
 import {createApp} from 'vue'
-import 'element-plus/dist/index.css'
-import ElementPlus from 'element-plus'
+import {createVuetify} from 'vuetify'
+import {aliases, mdi} from 'vuetify/iconsets/mdi'
+import 'vuetify/styles'
+import '@mdi/font/css/materialdesignicons.css'
 import App from './App.vue'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
-import 'element-plus/theme-chalk/dark/css-vars.css'
-import {zhCn} from "element-plus/es/locale/index";
+import './style.css'
 
-let app = createApp(App)
-app.use(ElementPlus, {
-    locale: zhCn,
+// 使用 Vuetify 的 Material Design 图标集，避免页面继续依赖 Element Plus。
+const vuetify = createVuetify({
+    icons: {defaultSet: 'mdi', aliases, sets: {mdi}},
+    theme: {
+        defaultTheme: 'dark',
+        themes: {
+            dark: {
+                dark: true,
+                colors: {
+                    background: '#101318',
+                    surface: '#191e26',
+                    'surface-variant': '#242b35',
+                    primary: '#7ab8ff',
+                    secondary: '#a8b6ca',
+                },
+            },
+        },
+    },
 })
-// 引入图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-    app.component(key, component)
-}
-app.use(ElementPlus)
-    .mount('#app')
+
+createApp(App).use(vuetify).mount('#app')

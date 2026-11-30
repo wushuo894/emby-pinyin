@@ -1,151 +1,88 @@
 <template>
-  <el-dialog v-model="dialogVisible" title="日志" center v-if="dialogVisible" @close="close" class="logs-dialog">
-    <div style="width: 100%;justify-content: space-between;align-items: center;" class="auto">
-      <el-checkbox-group v-model:model-value="selectLevels" @change="()=>getHtmlLogs()">
-        <el-checkbox v-for="item in levels" :key="item" :label="item" :value="item" size="large"/>
-      </el-checkbox-group>
-      <div style="display: flex;">
-        <el-select
-            v-model="selectLoggerNames"
-            multiple
-            collapse-tags
-            placeholder="类名"
-            style="width: 260px;"
-            @change="()=>getHtmlLogs()"
-        >
-          <el-option
-              v-for="item in loggerNames"
-              :key="item"
-              :label="item"
-              :value="item"
-          />
-        </el-select>
-        <div style="width: 4px;"></div>
-        <el-button icon="Refresh" bg text @click="getLogs" :loading="getLogsLoading"/>
-        <div style="width: 4px;"></div>
-        <el-button icon="Delete" bg text @click="clear" :loading="clearLoading"/>
-      </div>
-    </div>
-    <div class="content"
-         v-loading="loading">
-      <el-scrollbar ref="scrollbarRef" height="450">
-        <div ref="innerRef" style="min-height: 400px;" v-html="htmlLogs">
+  <v-dialog v-model="visible" max-width="1100" scrollable>
+    <v-card rounded="xl">
+      <v-card-title class="d-flex align-center justify-space-between px-6 pt-6">
+        <span class="text-h6">运行日志</span>
+        <v-btn icon="mdi-close" variant="text" @click="visible = false"/>
+      </v-card-title>
+      <v-card-text class="px-6 pt-3">
+        <div class="d-flex flex-wrap align-center justify-space-between ga-3 mb-4">
+          <div class="d-flex flex-wrap ga-1">
+            <v-checkbox v-for="level in levels" :key="level" v-model="selectedLevels" :label="level" :value="level"
+                        density="compact" hide-details color="primary" @change="renderLogs"/>
+          </div>
+          <div class="d-flex align-center ga-2">
+            <v-select v-model="selectedLoggerNames" :items="loggerNames" label="Logger" multiple clearable hide-details
+                      density="compact" max-width="280" @update:model-value="renderLogs"/>
+            <v-btn icon="mdi-refresh" variant="tonal" :loading="loading" aria-label="刷新日志" @click="getLogs"/>
+            <v-btn icon="mdi-delete-outline" variant="tonal" :loading="clearing" aria-label="清理日志" @click="clearLogs"/>
+          </div>
         </div>
-      </el-scrollbar>
-    </div>
-  </el-dialog>
+        <div class="log-console">
+          <v-progress-linear v-if="loading" indeterminate color="primary"/>
+          <div v-if="errorMessage" class="text-error text-body-2 mb-2">{{ errorMessage }}</div>
+          <pre>{{ filteredText }}</pre>
+        </div>
+      </v-card-text>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script setup>
-import {onMounted, ref} from "vue";
-import {createHighlighterCore, createOnigurumaEngine} from 'shiki'
-import api from "./api.js";
-import log from 'shiki/langs/log'
-import nord from 'shiki/themes/nord'
-import wasm from 'shiki/wasm'
+import {computed, ref} from 'vue'
+import api from './api.js'
 
-let highlighter = undefined
-onMounted(async () => {
-  highlighter = await createHighlighterCore({
-    themes: [nord],
-    langs: [log],
-    engine: createOnigurumaEngine(wasm)
-  })
-})
-
-
-const dialogVisible = ref(false)
-const loading = ref(true)
+const visible = ref(false)
+const loading = ref(false)
+const clearing = ref(false)
+const errorMessage = ref('')
 const logs = ref([])
-const scrollbarRef = ref()
-const innerRef = ref()
-
 const levels = ['DEBUG', 'INFO', 'WARN', 'ERROR']
-const selectLevels = ref([])
-const htmlLogs = ref('')
-const loggerNames = ref([])
-const selectLoggerNames = ref([])
+const selectedLevels = ref([...levels])
+const selectedLoggerNames = ref([])
+const loggerNames = computed(() => [...new Set(logs.value.map((entry) => entry.loggerName))])
+const filteredText = computed(() => logs.value
+    .filter((entry) => selectedLevels.value.includes(entry.level))
+    .filter((entry) => !selectedLoggerNames.value.length || selectedLoggerNames.value.includes(entry.loggerName))
+    .map((entry) => entry.message).join('\n'))
 
-const getHtmlLogs = async () => {
-  let log = logs.value
-  log = log.filter(it => selectLevels.value.indexOf(it['level']) > -1)
-  if (selectLoggerNames.value.length) {
-    log = log.filter(it => selectLoggerNames.value.indexOf(it['loggerName']) > -1)
+// 拉取日志并交给计算属性完成等级和 logger 过滤。
+const getLogs = async () => {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const result = await api.get('/api/logs')
+    logs.value = result.data || []
+  } catch (error) {
+    errorMessage.value = error.message
+  } finally {
+    loading.value = false
   }
-  let code = log.map(it => it['message']).join('\r\n');
-  htmlLogs.value = highlighter.codeToHtml(code, {
-    lang: 'log',
-    theme: 'nord'
-  })
-  setTimeout(() => {
-    scrollbarRef.value?.setScrollTop(innerRef.value.clientHeight)
-  })
+}
+
+// 保留方法名供筛选控件触发，实际文本由 computed 自动更新。
+const renderLogs = () => filteredText.value
+
+// 清空内存日志后立即刷新显示，避免页面保留已删除内容。
+const clearLogs = async () => {
+  clearing.value = true
+  try {
+    await api.del('/api/logs')
+    await getLogs()
+  } catch (error) {
+    errorMessage.value = error.message
+  } finally {
+    clearing.value = false
+  }
 }
 
 const show = () => {
-  logs.value = []
-  dialogVisible.value = true
-  loading.value = true
-  htmlLogs.value = ''
+  visible.value = true
+  errorMessage.value = ''
+  selectedLevels.value = [...levels]
+  selectedLoggerNames.value = []
   getLogs()
-  selectLevels.value = levels
-}
-
-const getLogsLoading = ref(false)
-const clearLoading = ref(false)
-
-const clear = () => {
-  clearLoading.value = true
-  api.del('api/logs')
-      .then(() => {
-        getLogs();
-      })
-      .finally(() => {
-        clearLoading.value = false
-      })
-}
-
-const getLogs = () => {
-  getLogsLoading.value = true
-  api.get('api/logs')
-      .then(async res => {
-        logs.value = res.data
-        loggerNames.value = []
-        for (let datum of res.data) {
-          if (loggerNames.value.indexOf(datum['loggerName']) > -1) {
-            continue
-          }
-          loggerNames.value.push(datum['loggerName'])
-        }
-        getHtmlLogs()
-      })
-      .finally(() => {
-        loading.value = false
-        getLogsLoading.value = false
-      })
-}
-
-let close = () => {
-  htmlLogs.value = ''
-  loggerNames.value = []
-  selectLoggerNames.value = []
 }
 
 defineExpose({show})
 </script>
-
-<style>
-@media (min-width: 1400px) {
-  .logs-dialog {
-    width: 1000px;
-  }
-}
-
-.content {
-  background-color: #2e3440ff;
-  color: #d8dee9ff;
-  margin-top: 4px;
-  padding: 4px;
-  border-radius: var(--el-border-radius-base);
-}
-</style>

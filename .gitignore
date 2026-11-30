@@ -7,3 +7,5 @@ node_modules
 dist
 *.jar
 /config
+/emby-pinyin
+/internal/web/public/assets

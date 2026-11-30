@@ -1,7 +1,4 @@
 #!/bin/sh
 
-chown -R ${PUID}:${PGID} /usr/app
-
-umask ${UMASK}
-
-exec su-exec ${PUID}:${PGID} /run.sh
+# 新镜像直接使用 Go 入口，保留脚本作为旧部署的兼容入口。
+exec /app/emby-pinyin "$@"
