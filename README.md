@@ -4,6 +4,14 @@ Emby Pinyin 为 Emby 媒体库生成中文拼音排序字段，并支持锁定�
 
 项目已经重构为 Vue 3 + Vuetify 前端和 Go 后端。Go 服务同时提供 API 与前端静态文件，默认监听 `9198` 端口。
 
+## 界面预览
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/screenshot-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="./images/screenshot.png">
+  <img alt="Emby Pinyin 界面预览" src="./images/screenshot-dark.png">
+</picture>
+
 ## 支持的排序模式
 
 | 模式 | 示例 |
