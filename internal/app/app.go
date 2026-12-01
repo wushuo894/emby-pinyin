@@ -24,7 +24,7 @@ import (
 )
 
 // Version 是 Go 重构版本的服务版本号，可通过构建参数覆盖。
-var Version = "3.0.0"
+var Version = "3.0.1"
 
 // App 聚合配置、Emby 客户端、任务和 HTTP 路由。
 type App struct {
